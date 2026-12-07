@@ -1,0 +1,311 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>ZC706 LED Control</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f3f4f6;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 600px;
+            margin: auto;
+            padding: 25px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px #00000015;
+        }
+
+        h1 {
+            color: #222;
+        }
+
+        .subtitle {
+            color: #666;
+        }
+
+        .led-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            margin: 25px 0;
+        }
+
+        .led-card {
+            border: 1px solid #ddd;
+            border-radius: 10px;
+            padding: 20px;
+        }
+
+        .led {
+            width: 45px;
+            height: 45px;
+            margin: 15px auto;
+            border-radius: 50%;
+            background: #d1d5db;
+        }
+
+        .led.on {
+            background: #22c55e;
+            box-shadow: 0 0 18px #22c55e;
+        }
+
+        button {
+            padding: 12px 20px;
+            margin: 5px;
+            border: none;
+            border-radius: 6px;
+            background: #2563eb;
+            color: white;
+            font-size: 15px;
+            cursor: pointer;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .off-button {
+            background: #dc2626;
+        }
+
+        .register {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f1f5f9;
+            border-radius: 8px;
+        }
+
+        #status {
+            color: #555;
+            font-size: 14px;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>ZC706 LED Control</h1>
+
+    <p class="subtitle">
+        PetaLinux | AXI4-Lite | C + UIO
+    </p>
+
+    <div class="led-grid">
+
+        <div class="led-card">
+            <h3>LED 0</h3>
+            <div class="led" id="led0"></div>
+            <button class="toggle"
+                    onclick="toggleLED(0)">
+                Toggle
+            </button>
+        </div>
+
+        <div class="led-card">
+            <h3>LED 1</h3>
+            <div class="led" id="led1"></div>
+            <button class="toggle"
+                    onclick="toggleLED(1)">
+                Toggle
+            </button>
+        </div>
+
+        <div class="led-card">
+            <h3>LED 2</h3>
+            <div class="led" id="led2"></div>
+            <button class="toggle"
+                    onclick="toggleLED(2)">
+                Toggle
+            </button>
+        </div>
+
+        <div class="led-card">
+            <h3>LED 3</h3>
+            <div class="led" id="led3"></div>
+            <button class="toggle"
+                    onclick="toggleLED(3)">
+                Toggle
+            </button>
+        </div>
+
+    </div>
+
+    <button onclick="setLED(15)">
+        ALL ON
+    </button>
+
+    <button class="off-button"
+            onclick="setLED(0)">
+        ALL OFF
+    </button>
+
+    <div class="register">
+        <p>Decimal: <b id="decimal">--</b></p>
+        <p>Binary: <b id="binary">----</b></p>
+        <p>Hexadecimal: <b id="hex">--</b></p>
+    </div>
+
+    <p id="status">Connecting...</p>
+
+</div>
+
+<script>
+
+let ledValue = null;
+let busy = false;
+
+// Update button availability
+function updateButtons() {
+    document.querySelectorAll("button").forEach(
+        button => {
+            button.disabled = busy ||
+                (button.classList.contains("toggle")
+                 && ledValue === null);
+        }
+    );
+}
+
+// Update LED interface
+function updateDisplay() {
+
+    for (let i = 0; i < 4; i++) {
+
+        const state = ledValue !== null
+            && ((ledValue >> i) & 1) === 1;
+
+        document.getElementById("led" + i)
+            .classList.toggle("on", state);
+    }
+
+    document.getElementById("decimal").textContent =
+        ledValue === null ? "--" : ledValue;
+
+    document.getElementById("binary").textContent =
+        ledValue === null ? "----" :
+        ledValue.toString(2).padStart(4, "0");
+
+    document.getElementById("hex").textContent =
+        ledValue === null ? "--" :
+        "0x" + ledValue.toString(16).toUpperCase();
+
+    updateButtons();
+}
+
+// Send value to Node.js Server
+async function setLED(value) {
+
+    if (busy || !Number.isInteger(value)
+        || value < 0 || value > 15) return;
+
+    busy = true;
+    updateButtons();
+
+    try {
+
+        const response = await fetch("/send", {
+            method: "POST",
+
+            headers: {
+                "Content-Type": "application/json"
+            },
+
+            body: JSON.stringify({
+                bits: value.toString(2).padStart(4, "0")
+            })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+            throw new Error(
+                data.error || "FPGA command failed"
+            );
+        }
+
+        ledValue = data.value;
+
+        document.getElementById("status").textContent =
+            "Command successful: " + ledValue;
+
+    } catch (error) {
+
+        ledValue = null;
+
+        document.getElementById("status").textContent =
+            error.message + ". Select ALL ON or ALL OFF.";
+
+    } finally {
+
+        busy = false;
+        updateDisplay();
+    }
+}
+
+// Toggle one LED
+function toggleLED(index) {
+
+    if (ledValue === null || busy) return;
+
+    setLED(ledValue ^ (1 << index));
+}
+
+// Initialize without changing FPGA output
+async function initialize() {
+
+    busy = true;
+    updateButtons();
+
+    try {
+
+        const response = await fetch("/state", {
+            cache: "no-store"
+        });
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+            throw new Error("Connection failed");
+        }
+
+        ledValue = Number.isInteger(data.value)
+            && data.value >= 0 && data.value <= 15
+            ? data.value : null;
+
+        document.getElementById("status").textContent =
+            ledValue === null
+            ? "Connected. Select ALL ON or ALL OFF."
+            : "Connected to ZC706";
+
+    } catch (error) {
+
+        ledValue = null;
+
+        document.getElementById("status").textContent =
+            "Connection failed";
+
+    } finally {
+
+        busy = false;
+        updateDisplay();
+    }
+}
+
+initialize();
+
+</script>
+
+</body>
+</html>

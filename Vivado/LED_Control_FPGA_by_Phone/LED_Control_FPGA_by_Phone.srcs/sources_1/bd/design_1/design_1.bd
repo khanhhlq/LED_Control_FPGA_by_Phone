@@ -1,8 +1,8 @@
 {
   "design": {
     "design_info": {
-      "boundary_crc": "0x150F374162EA3D31",
-      "device": "xc7z020clg400-1",
+      "boundary_crc": "0x150F37418EDD0B9C",
+      "device": "xc7z045ffg900-2",
       "gen_directory": "../../../../LED_Control_FPGA_by_Phone.gen/sources_1/bd/design_1",
       "name": "design_1",
       "rev_ctrl_bd_flag": "RevCtrlBdOff",
@@ -332,7 +332,7 @@
             "value": "10000000"
           },
           "PCW_CPU_CPU_6X4X_MAX_RANGE": {
-            "value": "667"
+            "value": "800"
           },
           "PCW_CPU_PERIPHERAL_CLKSRC": {
             "value": "ARM PLL"
@@ -2027,9 +2027,9 @@
       "processing_system7_0_FCLK_CLK0": {
         "ports": [
           "processing_system7_0/FCLK_CLK0",
-          "processing_system7_0/M_AXI_GP0_ACLK",
-          "axi_smc/aclk",
           "MY_IP_0/s00_axi_aclk",
+          "axi_smc/aclk",
+          "processing_system7_0/M_AXI_GP0_ACLK",
           "rst_ps7_0_100M/slowest_sync_clk"
         ]
       },
